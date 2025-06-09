@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DCFS 客戶端加密並上傳檔案</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; line-height: 1.6; padding: 20px; max-width: 800px; margin: auto; background-color: #f8f9fa; }
+        .container { background-color: #fff; border: 1px solid #dee2e6; padding: 25px; margin-bottom: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        h1, h2 { color: #343a40; }
+        label { display: block; margin-bottom: 8px; font-weight: 600; color: #495057; }
+        input[type="text"], input[type="password"], input[type="file"] { width: calc(100% - 22px); padding: 10px; margin-bottom: 15px; border-radius: 4px; border: 1px solid #ced4da; font-size: 1em; }
+        button { width: 100%; padding: 12px 15px; border: none; background-color: #007bff; color: white; border-radius: 4px; cursor: pointer; font-size: 1em; font-weight: bold; transition: background-color 0.2s; }
+        button:hover { background-color: #0056b3; }
+        pre { background-color: #e9ecef; padding: 15px; border-radius: 4px; white-space: pre-wrap; word-wrap: break-word; font-family: "Courier New", Courier, monospace; font-size: 0.9em; border: 1px solid #dee2e6; }
+    </style>
+</head>
+<body>
+    <h1>DCFS 客戶端加密並上傳完整流程</h1>
+    
+    <div class="container">
+        <h2>步驟 1: 輸入您的認證資訊</h2>
+        <label for="idToken">IdToken (從登入 API 獲取):</label>
+        <input type="text" id="idToken" placeholder="請貼上您登入後獲取的 IdToken">
+    </div>
+
+    <div class="container">
+        <h2>步驟 2: 加密並請求上傳許可</h2>
+        <label for="password">您的密碼 (用於衍生主金鑰 MEK):</label>
+        <input type="password" id="password" value="a-very-strong-password">
+        
+        <label for="file-upload">選擇一個 Private 檔案:</label>
+        <input type="file" id="file-upload">
+        
+        <button id="encrypt-and-upload-btn">開始加密並上傳</button>
+        <pre id="status-log">日誌將顯示在此處...</pre>
+    </div>
+
+    <!-- 
+      **唯一的修改**
+      我們將內嵌的加密腳本，改為從您指定的 S3 URL 載入。
+      這使得程式碼更模組化、更易於管理。
+    -->
+    <script src="https://dcfs-test.s3.us-east-1.amazonaws.com/js/crypto.js"></script>
+    
+    <!-- 應用程式操作邏輯 -->
+    <script>
+        // 將 ArrayBuffer 轉換為 Base64 字串的輔助函數
+        function arrayBufferToBase64(buffer) {
+            let binary = '';
+            const bytes = new Uint8Array(buffer);
+            const len = bytes.byteLength;
+            for (let i = 0; i < len; i++) {
+                binary += String.fromCharCode(bytes[i]);
+            }
+            return window.btoa(binary);
+        }
+
+        // 應用程式主要邏輯
+        const uploadBtn = document.getElementById('encrypt-and-upload-btn');
+        const statusLog = document.getElementById('status-log');
+
+        uploadBtn.addEventListener('click', async () => {
+            const idToken = document.getElementById('idToken').value;
+            const password = document.getElementById('password').value;
+            const file = document.getElementById('file-upload').files[0];
+
+            if (!idToken || !password || !file) {
+                alert("請填寫所有欄位並選擇檔案！");
+                return;
+            }
+
+            statusLog.textContent = "開始執行上傳流程...\n";
+
+            try {
+                // === 客戶端加密階段 ===
+                statusLog.textContent += "1. 從密碼衍生主加密金鑰 (MEK)...\n";
+                const salt = new TextEncoder().encode('a-fixed-salt-for-testing'); // 在真實應用中，每個使用者應有不同的鹽值
+                const masterKey = await cryptoModule.deriveKeyFromPassword(password, salt);
+                statusLog.textContent += "   MEK 已成功衍生。\n";
+
+                statusLog.textContent += "2. 讀取並加密檔案...\n";
+                const fileData = await file.arrayBuffer();
+                const { encryptedData, wrappedDek, iv } = await cryptoModule.encryptFile(fileData, masterKey);
+                statusLog.textContent += `   檔案加密成功！加密後大小: ${encryptedData.byteLength} bytes。\n`;
+
+                const encryptionMetadata = {
+                    wrappedDek: arrayBufferToBase64(wrappedDek),
+                    iv: arrayBufferToBase64(iv)
+                };
+
+                // === 第一次呼叫：向後端請求上傳許可 ===
+                statusLog.textContent += "3. 呼叫後端 API (/files/upload) 請求上傳許可...\n";
+                const apiBaseUrl = "https://nseo8ufza6.execute-api.us-east-1.amazonaws.com/prod"; // 請換成您自己的 API URL
+                const response = await fetch(`${apiBaseUrl}/files/upload`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': idToken // 附上登入權杖
+                    },
+                    body: JSON.stringify({
+                        fileName: file.name,
+                        fileType: file.type,
+                        fileSize: file.size,
+                        accessType: 'private', // 明確指定為私密檔案
+                        encryptionMetadata: encryptionMetadata
+                    })
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(`請求上傳許可失敗: ${errorData.message}`);
+                }
+                
+                const { uploadUrl, fileId } = await response.json();
+                statusLog.textContent += `4. 成功獲取 S3 上傳 URL！File ID: ${fileId}\n`;
+
+                // === 第二次呼叫：直接上傳加密資料到 S3 ===
+                statusLog.textContent += "5. 正在將加密後的檔案上傳到 S3...\n";
+                const uploadResponse = await fetch(uploadUrl, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/octet-stream'
+                    },
+                    body: encryptedData // 請求主體是加密後的二進制資料
+                });
+
+                if (!uploadResponse.ok) {
+                    throw new Error(`上傳到 S3 失敗: ${uploadResponse.statusText}`);
+                }
+
+                statusLog.textContent += "6. 恭喜！檔案已成功加密並上傳！流程結束。";
+
+            } catch (error) {
+                console.error("流程出錯:", error);
+                statusLog.textContent += `\n!!! 錯誤發生 !!!\n${error.message}`;
+            }
+        });
+    </script>
+</body>
+</html>

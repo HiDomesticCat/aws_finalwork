@@ -1,5 +1,6 @@
-// /lambda-functions/files/updateFileMetadata.js
+// /src/files/updateFileMetadata/index.js
 
+// 全部使用我們已確定的 ES Module (ESM) 語法
 import { DynamoDBDocumentClient, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { createResponse } from "/opt/nodejs/responseHelper.js";
@@ -9,9 +10,12 @@ const FILES_TABLE_NAME = process.env.FILES_TABLE_NAME;
 
 export const handler = async (event) => {
   try {
+    // 從 API Gateway 的路徑參數中獲取檔案 ID
     const { fileId } = event.pathParameters;
+    // 從 Cognito Authorizer 提供的 token 中安全地獲取請求者的使用者 ID
     const requesterId = event.requestContext.authorizer.claims.sub;
     
+    // 檢查並解析請求主體
     if (!event.body) {
       return createResponse(400, { message: "請求主體 (Request Body) 為空。" });
     }
@@ -21,28 +25,28 @@ export const handler = async (event) => {
       return createResponse(400, { message: "新的檔名 (newName) 為必填項。" });
     }
 
-    // 步驟 1: 準備 DynamoDB 更新指令
+    // 準備 DynamoDB 更新指令
     const params = {
       TableName: FILES_TABLE_NAME,
       Key: { FileId: fileId },
-      // 只更新 FileName 和 UpdatedAt 這兩個欄位
+      // UpdateExpression: 定義要更新哪些欄位
       UpdateExpression: "set FileName = :n, UpdatedAt = :u",
-      // 這是最關鍵的安全檢查：確保請求者 (requesterId) 必須是這個檔案的擁有者 (OwnerId)
+      // ConditionExpression: 更新操作執行的「前提條件」，這是我們的安全閘門
       ConditionExpression: "OwnerId = :o",
-      // 定義表達式中的變數
+      // ExpressionAttributeValues: 為上述表達式中的變數賦值
       ExpressionAttributeValues: {
         ":n": newName,
         ":u": new Date().toISOString(),
         ":o": requesterId
       },
-      // 指示 DynamoDB 回傳更新後的所有欄位
+      // ReturnValues: 指示 DynamoDB 回傳更新後的所有欄位，方便我們回傳給前端
       ReturnValues: "ALL_NEW",
     };
 
-    // 步驟 2: 執行更新
+    // 執行更新
     const { Attributes } = await ddbDocClient.send(new UpdateCommand(params));
     
-    // 步驟 3: 回傳更新後的檔案元數據
+    // 回傳更新後的完整檔案元數據
     return createResponse(200, Attributes);
 
   } catch (error) {

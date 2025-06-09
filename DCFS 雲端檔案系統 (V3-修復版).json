@@ -1,0 +1,645 @@
+{
+  "info": {
+    "name": "DCFS 雲端檔案系統 (V3-修復版)",
+    "description": "完整的雲端檔案系統 API 測試集合，包含所有功能",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "2. 公開存取 (不需登入)",
+      "item": [
+        {
+          "name": "下載指定的公開檔案",
+          "event": [],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "請先執行「上傳一個公開檔案」，並將回傳的 fileId 填入環境變數的 publicFileId 中再執行此請求。",
+            "url": {
+              "raw": "{{baseUrl}}/prod/files/{{publicFileId}}/download",
+              "protocol": "",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "prod",
+                "files",
+                "{{publicFileId}}",
+                "download"
+              ],
+              "query": [],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "獲取所有公開檔案列表",
+          "event": [],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "",
+            "url": {
+              "raw": "{{baseUrl}}/prod/files/public",
+              "protocol": "",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "prod",
+                "files",
+                "public"
+              ],
+              "query": [],
+              "variable": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. 一般使用者操作 (需登入)",
+      "item": [
+        {
+          "name": "上傳一個公開 (Public) 檔案",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const response = res.getBody();\r",
+                  "if(response && response.fileId) {\r",
+                  "    bru.setEnvVar(\"publicFileId\", response.fileId);\r",
+                  "    bru.setEnvVar(\"myFileId\", response.fileId);\r",
+                  "    console.log(\"Public File ID 已儲存！\");\r",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "disabled": false,
+                "type": "default"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": {
+                "key": "token",
+                "value": "{{idToken}}",
+                "type": "string"
+              }
+            },
+            "description": "",
+            "url": {
+              "raw": "{{baseUrl}}/prod/files/upload",
+              "protocol": "",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "prod",
+                "files",
+                "upload"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileName\": \"shared-document.pdf\",\n  \"fileType\": \"application/pdf\",\n  \"fileSize\": 512000,\n  \"accessType\": \"public\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "上傳一個私密 (Private) 檔案",
+          "event": [],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "disabled": false,
+                "type": "default"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": {
+                "key": "token",
+                "value": "{{idToken}}",
+                "type": "string"
+              }
+            },
+            "description": "",
+            "url": {
+              "raw": "{{baseUrl}}/prod/files/upload",
+              "protocol": "",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "prod",
+                "files",
+                "upload"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileName\": \"my-private-secret.txt\",\n  \"fileType\": \"text/plain\",\n  \"fileSize\": 1024,\n  \"accessType\": \"private\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "刪除我的一個檔案",
+          "event": [],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": {
+                "key": "token",
+                "value": "{{idToken}}",
+                "type": "string"
+              }
+            },
+            "description": "請先執行「上傳一個公開檔案」(它會自動設定 myFileId)，再執行此請求。",
+            "url": {
+              "raw": "{{baseUrl}}/prod/files/{{myFileId}}",
+              "protocol": "",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "prod",
+                "files",
+                "{{myFileId}}"
+              ],
+              "query": [],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "獲取我自己的所有檔案列表",
+          "event": [],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": {
+                "key": "token",
+                "value": "{{idToken}}",
+                "type": "string"
+              }
+            },
+            "description": "",
+            "url": {
+              "raw": "{{baseUrl}}/prod/files/my-files",
+              "protocol": "",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "prod",
+                "files",
+                "my-files"
+              ],
+              "query": [],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "重新命名我的一個檔案",
+          "event": [],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "disabled": false,
+                "type": "default"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": {
+                "key": "token",
+                "value": "{{idToken}}",
+                "type": "string"
+              }
+            },
+            "description": "請先執行「上傳一個公開檔案」(它會自動設定 myFileId)，再執行此請求。",
+            "url": {
+              "raw": "{{baseUrl}}/prod/files/{{myFileId}}",
+              "protocol": "",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "prod",
+                "files",
+                "{{myFileId}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"newName\": \"aaa.rule\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "下載指定的私人檔案",
+          "event": [],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": {
+                "key": "token",
+                "value": "{{idToken}}",
+                "type": "string"
+              }
+            },
+            "description": "",
+            "url": {
+              "raw": "{{baseUrl}}/prod/files/private/{{myFileId}}/download",
+              "protocol": "",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "prod",
+                "files",
+                "private",
+                "{{myFileId}}",
+                "download"
+              ],
+              "query": [],
+              "variable": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. 使用者認證 (Auth)",
+      "item": [
+        {
+          "name": "查看我的身份資訊",
+          "event": [],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": {
+                "key": "token",
+                "value": "{{idToken}}",
+                "type": "string"
+              }
+            },
+            "description": "呼叫此 API 前，請先執行「登入一般使用者」或「登入管理員」。它會回傳您當前 Token 的使用者資訊，包括所屬群組。",
+            "url": {
+              "raw": "{{baseUrl}}/prod/auth/me",
+              "protocol": "",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "prod",
+                "auth",
+                "me"
+              ],
+              "query": [],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "登入一般使用者 (自動儲存 Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// 使用 Postman 的標準語法\r",
+                  "const response = res.getBody();\r",
+                  "\r",
+                  "if (response && response.IdToken) {\r",
+                  "  bru.setEnvVar(\"idToken\", response.IdToken);\r",
+                  "  console.log(\"一般使用者 IdToken 已成功儲存到環境變數！\");\r",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "disabled": false,
+                "type": "default"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "",
+            "url": {
+              "raw": "{{baseUrl}}/prod/auth/login",
+              "protocol": "",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "prod",
+                "auth",
+                "login"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"hicat0x0@hicat0x0.uk\",\n  \"password\": \"Password123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "登入管理員 (自動儲存 Admin Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// 使用 Postman 的標準語法",
+                  "const response = res.getBody();",
+                  "",
+                  "if (response && response.IdToken) {",
+                  "  bru.setEnvVar(\"idToken\", response.IdToken);",
+                  "  console.log(\"使用者 IdToken 已成功儲存到環境變數！\");",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "disabled": false,
+                "type": "default"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "",
+            "url": {
+              "raw": "{{baseUrl}}/prod/auth/login",
+              "protocol": "",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "prod",
+                "auth",
+                "login"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@hicat0x0.uk\",\n  \"password\": \"Password123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "註冊一般使用者",
+          "event": [],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "disabled": false,
+                "type": "default"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "",
+            "url": {
+              "raw": "{{baseUrl}}/prod/auth/register",
+              "protocol": "",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "prod",
+                "auth",
+                "register"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"postman-user@example.com\",\n  \"password\": \"Password123!\",\n  \"username\": \"PostmanUser\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "註冊管理員帳號",
+          "event": [],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "disabled": false,
+                "type": "default"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "",
+            "url": {
+              "raw": "{{baseUrl}}/prod/auth/register",
+              "protocol": "",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "prod",
+                "auth",
+                "register"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@hicat0x0.uk\",\n  \"password\": \"Password123!\",\n  \"username\": \"AdminPostman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. 管理員操作 (需 Admin 權限)",
+      "item": [
+        {
+          "name": "刪除系統中任一個檔案",
+          "event": [],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": {
+                "key": "token",
+                "value": "{{idToken}}",
+                "type": "string"
+              }
+            },
+            "description": "請先以上傳請求獲取一個 publicFileId，並以管理員身份執行此請求。",
+            "url": {
+              "raw": "{{baseUrl}}/prod/files/{{publicFileId}}",
+              "protocol": "",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "prod",
+                "files",
+                "{{publicFileId}}"
+              ],
+              "query": [],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "獲取系統中所有檔案的列表",
+          "event": [],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": {
+                "key": "token",
+                "value": "{{idToken}}",
+                "type": "string"
+              }
+            },
+            "description": "請先執行「登入管理員」，並在 Cognito 後台將該使用者加入 'admin' 群組。",
+            "url": {
+              "raw": "{{baseUrl}}/prod/admin/files",
+              "protocol": "",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "prod",
+                "admin",
+                "files"
+              ],
+              "query": [],
+              "variable": []
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "",
+      "type": "default"
+    },
+    {
+      "key": "publicFileId",
+      "value": "",
+      "type": "default"
+    },
+    {
+      "key": "idToken",
+      "value": "",
+      "type": "default"
+    },
+    {
+      "key": "myFileId",
+      "value": "",
+      "type": "default"
+    }
+  ]
+}
