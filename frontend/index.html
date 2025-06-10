@@ -12,7 +12,7 @@
         body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%); min-height: 100vh; color: #333; }
         .header { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1); position: sticky; top: 0; z-index: 1000; }
         .header-content { max-width: 1200px; margin: 0 auto; padding: 1rem 2rem; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; }
-        .logo { display: flex; align-items: center; gap: 0.5rem; font-size: 1.5rem; font-weight: 700; color: var(--primary-color); }
+        .logo { display: flex; align-items: end; gap: 0.5rem; font-size: 1.5rem; font-weight: 700; color: var(--primary-color); }
         .nav-buttons { display: flex; align-items: center; gap: 1rem; }
         .btn { padding: 0.5rem 1rem; border: none; border-radius: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 500; text-decoration: none; display: inline-flex; align-items: center; gap: 0.5rem; transition: all 0.2s ease-in-out; }
         .btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
@@ -47,7 +47,7 @@
 <body>
     <header class="header">
         <div class="header-content">
-            <div class="logo"><i class="fas fa-cloud"></i> DCFS</div>
+            <div class="logo"><i class="fas fa-cloud"></i> DCFS<div class="logo" style="font-size: 8pt; align-items: baseline;">by hicat0x0 (S11159001 于京平)</div></div>
             <div class="nav-buttons">
                 <div id="userNav" style="display: none;">
                     <span id="welcomeMessage" style="margin-right: 1rem; font-weight: 500;"></span>
