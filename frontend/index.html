@@ -216,6 +216,18 @@
                 }
             }
 
+            // 將字串安全地放進 HTML。檔名、擁有者名稱等欄位由使用者控制，
+            // 未經跳脫直接拼進 innerHTML 會造成儲存型 XSS。
+            // 同時涵蓋文字節點與「有加引號的屬性值」兩種語境。
+            function escapeHtml(value) {
+                return String(value == null ? '' : value)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
             function renderFiles(container, files, isOwnerView) {
                 if (!files || files.length === 0) {
                     container.innerHTML = '<p>這裡沒有檔案。</p>';
@@ -223,19 +235,23 @@
                 }
                 let table = `<table><thead><tr><th>檔名</th><th>類型</th>${isOwnerView ? '<th>擁有者</th>' : ''}<th>操作</th></tr></thead><tbody>`;
                 files.forEach(file => {
+                    // 原始值：僅供比對與事件處理使用，不直接進 HTML
                     const ownerId = file.OwnerId || 'N/A';
                     const accessType = file.AccessType || 'N/A';
                     const fileName = file.FileName || '無效檔名';
                     const fileId = file.FileId;
+                    const canManage = isOwnerView || (appState.user && appState.user.userId === ownerId);
+                    // 跳脫後的值：實際輸出到 innerHTML 的版本
+                    const safeFileId = escapeHtml(fileId);
                     table += `
                         <tr>
-                            <td>${fileName}</td>
-                            <td>${accessType}</td>
-                            ${isOwnerView ? `<td>${file.ownerUsername || ownerId}</td>` : ''}
+                            <td>${escapeHtml(fileName)}</td>
+                            <td>${escapeHtml(accessType)}</td>
+                            ${isOwnerView ? `<td>${escapeHtml(file.ownerUsername || ownerId)}</td>` : ''}
                             <td class="file-actions">
-                                <button class="btn btn-success btn-sm btn-download" data-file-id="${fileId}"><i class="fas fa-download"></i></button>
-                                ${(isOwnerView || (appState.user && appState.user.userId === ownerId)) ? `<button class="btn btn-secondary btn-sm btn-rename" data-file-id="${fileId}"><i class="fas fa-edit"></i></button>` : ''}
-                                ${(isOwnerView || (appState.user && appState.user.userId === ownerId)) ? `<button class="btn btn-danger btn-sm btn-delete" data-file-id="${fileId}"><i class="fas fa-trash"></i></button>` : ''}
+                                <button class="btn btn-success btn-sm btn-download" data-file-id="${safeFileId}"><i class="fas fa-download"></i></button>
+                                ${canManage ? `<button class="btn btn-secondary btn-sm btn-rename" data-file-id="${safeFileId}"><i class="fas fa-edit"></i></button>` : ''}
+                                ${canManage ? `<button class="btn btn-danger btn-sm btn-delete" data-file-id="${safeFileId}"><i class="fas fa-trash"></i></button>` : ''}
                             </td>
                         </tr>
                     `;
