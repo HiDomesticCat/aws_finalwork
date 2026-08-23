@@ -49,10 +49,10 @@ export const handler = async (event) => {
 
     // 修正 2: 針對權限問題提供更明確的錯誤訊息
     if (error.name === 'AccessDeniedException') {
-        return createResponse(403, { message: "權限不足，請檢查 LabRole 是否包含 DynamoDB:Query 權限。", error: error.message });
+        return createResponse(403, { message: "權限不足，請檢查 LabRole 是否包含 DynamoDB:Query 權限。" });
     }
 
     // 對於其他所有未預期的錯誤，回傳通用的伺服器錯誤訊息
-    return createResponse(500, { message: "獲取檔案列表失敗。", error: error.message });
+    return createResponse(500, { message: "獲取檔案列表失敗。" });
   }
 };

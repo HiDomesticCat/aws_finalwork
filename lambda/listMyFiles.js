@@ -14,5 +14,5 @@ export const handler = async (event) => {
     };
     const { Items } = await ddbDocClient.send(new QueryCommand(params));
     return createResponse(200, Items || []);
-  } catch (error) { console.error(error); return createResponse(500, { message: error.message }); }
+  } catch (error) { console.error(error); return createResponse(500, { message: "處理請求時發生錯誤。" }); }
 };

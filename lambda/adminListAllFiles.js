@@ -50,8 +50,8 @@ export const handler = async (event) => {
   } catch (error) {
     console.error("管理員獲取檔案列表失敗:", error);
     if (error.name === 'AccessDeniedException') {
-        return createResponse(403, { message: "權限不足，請檢查 LabRole。", error: error.message });
+        return createResponse(403, { message: "權限不足，請檢查 LabRole。" });
     }
-    return createResponse(500, { message: "管理員獲取檔案列表時發生錯誤。", error: error.message });
+    return createResponse(500, { message: "管理員獲取檔案列表時發生錯誤。" });
   }
 };
