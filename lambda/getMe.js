@@ -25,6 +25,6 @@ export const handler = async (event) => {
   } catch (error) {
     console.error("獲取使用者資訊失敗:", error);
     // 這種情況通常發生在 Authorizer 設定有誤，或者 token 格式不正確時
-    return createResponse(500, { message: "無法解析使用者資訊。", error: error.message });
+    return createResponse(500, { message: "無法解析使用者資訊。" });
   }
 };

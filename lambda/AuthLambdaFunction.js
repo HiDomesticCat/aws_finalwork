@@ -4,8 +4,16 @@ export const handler = async (event) => {
   
     // 從 API Gateway Authorizer 傳遞過來的 Context 中獲取使用者資訊
     // 注意：如果請求未經身份驗證，event.requestContext.authorizer 可能不存在或為空
-    const cognitoSub = event.requestContext.authorizer?.sub;
-    const cognitoGroups = event.requestContext.authorizer?.['cognito:groups'] || []; // 群組可能不存在，預設為空陣列
+    // Cognito Authorizer 會把驗證後的 claims 放在 authorizer.claims 底下，
+    // 其餘 Lambda 都是讀 .claims。這裡原本直接讀 authorizer.sub，永遠拿不到值，
+    // 導致 isAdmin 恆為 false。兩種形狀都接受，避免綁死在特定 authorizer 型別。
+    const claims = event.requestContext.authorizer?.claims ?? event.requestContext.authorizer ?? {};
+    const cognitoSub = claims.sub;
+    const rawGroups = claims['cognito:groups'] || [];
+    // Cognito 在某些設定下會把群組壓成逗號分隔字串而不是陣列
+    const cognitoGroups = Array.isArray(rawGroups)
+        ? rawGroups
+        : String(rawGroups).split(',').map(g => g.trim()).filter(Boolean);
   
     // 判斷帳戶類型
     const isAdmin = cognitoGroups.includes('Admins'); // 檢查是否為管理員群組成員

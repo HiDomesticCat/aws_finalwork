@@ -78,8 +78,8 @@ export const handler = async (event) => {
     }
     console.error("重新命名失敗:", error);
     if (error.name === 'AccessDeniedException') {
-        return createResponse(403, { message: "權限不足，請檢查 LabRole。", error: error.message });
+        return createResponse(403, { message: "權限不足，請檢查 LabRole。" });
     }
-    return createResponse(500, { message: "重新命名過程中發生錯誤。", error: error.message });
+    return createResponse(500, { message: "重新命名過程中發生錯誤。" });
   }
 };

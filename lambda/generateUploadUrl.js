@@ -11,6 +11,18 @@ const s3Client = new S3Client({});
 const FILES_TABLE_NAME = process.env.FILES_TABLE_NAME;
 const FILE_BUCKET_NAME = process.env.FILE_BUCKET_NAME;
 
+// 單檔上限。預簽章 URL 一旦發出去就管不到了，所以大小必須在簽章當下就綁定，
+// 不能只靠「相信客戶端申報的數字」。
+const MAX_UPLOAD_BYTES = Number(process.env.MAX_UPLOAD_BYTES || 100 * 1024 * 1024);
+
+function validateFileSize(size) {
+  if (!Number.isInteger(size) || size <= 0) return "檔案大小必須是正整數（位元組）。";
+  if (size > MAX_UPLOAD_BYTES) {
+    return `檔案大小超過上限 ${Math.floor(MAX_UPLOAD_BYTES / 1024 / 1024)} MB。`;
+  }
+  return null;
+}
+
 // 檔名驗證（縱深防禦）
 // 主防線是前端輸出時的 HTML 跳脫；這裡再擋一層，確保存進 DynamoDB 的
 // FileName 本身就是一個合法檔名，不會挾帶標記語言或控制字元。
@@ -43,6 +55,11 @@ export const handler = async (event) => {
     }
     const safeFileName = fileName.trim();
 
+    const fileSizeError = validateFileSize(fileSize);
+    if (fileSizeError) {
+      return createResponse(400, { message: fileSizeError });
+    }
+
     if (accessType === 'private' && !encryptionMetadata) {
         return createResponse(400, { message: "私密檔案必須提供加密元數據 (encryptionMetadata)。" });
     }
@@ -63,12 +80,19 @@ export const handler = async (event) => {
     };
     await ddbDocClient.send(new PutCommand({ TableName: FILES_TABLE_NAME, Item: fileMetadata }));
 
-    const command = new PutObjectCommand({ Bucket: FILE_BUCKET_NAME, Key: fileKey, ContentType: "application/octet-stream" });
+    // ContentLength 會進 X-Amz-SignedHeaders，S3 會比對實際請求的 Content-Length，
+    // 不符就拒絕。這是「申報 1 KB 卻上傳 5 GB」唯一擋得住的地方。
+    const command = new PutObjectCommand({
+      Bucket: FILE_BUCKET_NAME,
+      Key: fileKey,
+      ContentType: "application/octet-stream",
+      ContentLength: fileSize
+    });
     const uploadUrl = await getSignedUrl(s3Client, command, { expiresIn: 300 });
 
     return createResponse(200, { uploadUrl, fileId });
   } catch (error) {
     console.error("請求上傳 URL 失敗:", error);
-    return createResponse(500, { message: "請求上傳 URL 的過程中發生錯誤。", error: error.message });
+    return createResponse(500, { message: "請求上傳 URL 的過程中發生錯誤。" });
   }
 };

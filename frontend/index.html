@@ -138,11 +138,23 @@
     </div>
 
     <script>
+        // PBKDF2 參數。OWASP 目前對 PBKDF2-HMAC-SHA256 的建議是 600,000 次。
+        // 舊檔案是用 100,000 次 + email 當 salt 加密的，解密時會從 metadata 讀回當初的參數，
+        // 讀不到就沿用舊值，所以既有檔案仍然打得開。
+        const PBKDF2_ITERATIONS = 600000;
+        const LEGACY_PBKDF2_ITERATIONS = 100000;
+        const SALT_BYTES = 16;
+
+        const b64 = {
+            from(buf) { return btoa(String.fromCharCode.apply(null, new Uint8Array(buf))); },
+            to(str) { return Uint8Array.from(atob(str), c => c.charCodeAt(0)); }
+        };
+
         const cryptoModule = {
-            async deriveKeyFromPassword(password, salt) {
+            async deriveKeyFromPassword(password, salt, iterations) {
                 const encoder = new TextEncoder();
                 const keyMaterial = await window.crypto.subtle.importKey('raw', encoder.encode(password), { name: 'PBKDF2' }, false, ['deriveKey']);
-                return window.crypto.subtle.deriveKey({ name: 'PBKDF2', salt: salt, iterations: 100000, hash: 'SHA-256' }, keyMaterial, { name: 'AES-GCM', length: 256 }, true, ['wrapKey', 'unwrapKey']);
+                return window.crypto.subtle.deriveKey({ name: 'PBKDF2', salt: salt, iterations: iterations, hash: 'SHA-256' }, keyMaterial, { name: 'AES-GCM', length: 256 }, true, ['wrapKey', 'unwrapKey']);
             },
             async encryptFile(fileData, masterKey) {
                 const dek = await window.crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
@@ -311,21 +323,33 @@
                     button.disabled = true; button.textContent = "上傳中...";
                     try {
                         let uploadRequestPayload = { fileName: file.name, fileType: file.type, fileSize: file.size, accessType };
+                        let putResponse;
                         if (accessType === 'private') {
-                            const salt = new TextEncoder().encode(appState.user.email);
-                            const masterKey = await cryptoModule.deriveKeyFromPassword(password, salt);
+                            // 每個檔案自己一組隨機 salt。原本拿 email 當 salt，是公開可知的固定值，
+                            // 等於可以針對特定帳號預先算表。
+                            const salt = window.crypto.getRandomValues(new Uint8Array(SALT_BYTES));
+                            const masterKey = await cryptoModule.deriveKeyFromPassword(password, salt, PBKDF2_ITERATIONS);
                             const fileData = await file.arrayBuffer();
                             const { encryptedData, wrappedDek, iv, keyWrapIv } = await cryptoModule.encryptFile(fileData, masterKey);
-                            uploadRequestPayload.encryptionMetadata = { 
-                                wrappedDek: btoa(String.fromCharCode.apply(null, new Uint8Array(wrappedDek))), 
-                                iv: btoa(String.fromCharCode.apply(null, iv)),
-                                keyWrapIv: btoa(String.fromCharCode.apply(null, keyWrapIv))
+                            uploadRequestPayload.encryptionMetadata = {
+                                wrappedDek: b64.from(wrappedDek),
+                                iv: b64.from(iv),
+                                keyWrapIv: b64.from(keyWrapIv),
+                                salt: b64.from(salt),
+                                iterations: PBKDF2_ITERATIONS
                             };
+                            // 實際送出的是密文，AES-GCM 會多一段驗證標籤，長度跟原檔不同。
+                            // 預簽章 URL 綁定了 Content-Length，這裡申報錯會被 S3 直接拒絕。
+                            uploadRequestPayload.fileSize = encryptedData.byteLength;
                             const { uploadUrl } = await apiCall('/files/upload', 'POST', uploadRequestPayload);
-                            await fetch(uploadUrl, { method: 'PUT', body: encryptedData });
+                            putResponse = await fetch(uploadUrl, { method: 'PUT', body: encryptedData });
                         } else {
                             const { uploadUrl } = await apiCall('/files/upload', 'POST', uploadRequestPayload);
-                            await fetch(uploadUrl, { method: 'PUT', body: file });
+                            putResponse = await fetch(uploadUrl, { method: 'PUT', body: file });
+                        }
+                        // 原本不看 S3 的回應，就算被拒也照樣顯示「上傳成功」。
+                        if (!putResponse.ok) {
+                            throw new Error(`S3 拒絕了這次上傳（HTTP ${putResponse.status}）。`);
                         }
                         alert('檔案上傳成功！'); this.loadMyFiles();
                     } catch (error) { 
@@ -368,11 +392,15 @@
                             const response = await fetch(downloadUrl);
                             if (!response.ok) throw new Error('從 S3 下載加密檔案失敗');
                             const encryptedData = await response.arrayBuffer();
-                            const salt = new TextEncoder().encode(appState.user.email);
-                            const masterKey = await cryptoModule.deriveKeyFromPassword(password, salt);
-                            const wrappedDek = new Uint8Array(atob(encryptionMetadata.wrappedDek).split('').map(c => c.charCodeAt(0)));
-                            const iv = new Uint8Array(atob(encryptionMetadata.iv).split('').map(c => c.charCodeAt(0)));
-                            const keyWrapIv = new Uint8Array(atob(encryptionMetadata.keyWrapIv).split('').map(c => c.charCodeAt(0)));
+                            // 沒有 salt 欄位＝這是改版前上傳的檔案，得沿用當初的 email salt 與 10 萬次迭代
+                            const salt = encryptionMetadata.salt
+                                ? b64.to(encryptionMetadata.salt)
+                                : new TextEncoder().encode(appState.user.email);
+                            const iterations = encryptionMetadata.iterations || LEGACY_PBKDF2_ITERATIONS;
+                            const masterKey = await cryptoModule.deriveKeyFromPassword(password, salt, iterations);
+                            const wrappedDek = b64.to(encryptionMetadata.wrappedDek);
+                            const iv = b64.to(encryptionMetadata.iv);
+                            const keyWrapIv = b64.to(encryptionMetadata.keyWrapIv);
                             const decryptedData = await cryptoModule.decryptFile(encryptedData, wrappedDek, iv, keyWrapIv, masterKey);
                             const blob = new Blob([decryptedData], { type: 'application/octet-stream' });
                             const link = document.createElement('a');
